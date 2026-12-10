@@ -72,7 +72,7 @@ function miniappConfig(origin) {
     splashImageUrl: `${origin}/miniapp/splash.png`,
     splashBackgroundColor: SPLASH_BACKGROUND,
     webhookUrl: `${origin}/api/miniapp/webhook`,
-    subtitle: "Your Kazakhstan stack, assembled",
+    subtitle: "Your KZ stack, assembled",
     description:
       "Describe what you're building and watch your Kazakhstan stack assemble itself, from Kaspi payments to 2GIS maps. Then ask about any API, or plug it into your AI tools.",
     primaryCategory: "developer-tools",

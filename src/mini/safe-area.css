@@ -1,0 +1,21 @@
+/* Applied only after a Farcaster host is confirmed. Zero insets resolve to the site's existing safe-area rules. */
+html.fc-mini {
+  --fc-safe-top: 0px;
+  --fc-safe-right: 0px;
+  --fc-safe-bottom: 0px;
+  --fc-safe-left: 0px;
+  --site-chrome-inset-top: max(0.75rem, env(safe-area-inset-top, 0px), var(--fc-safe-top));
+}
+
+html.fc-mini .site-chrome {
+  top: max(0.75rem, env(safe-area-inset-top, 0px), var(--fc-safe-top));
+  padding-left: max(1rem, env(safe-area-inset-left, 0px), var(--fc-safe-left));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px), var(--fc-safe-right));
+}
+
+html.fc-mini .catalogue-mobile-bar {
+  bottom: calc(
+    var(--catalogue-dock-gap) + max(env(safe-area-inset-bottom, 0px), var(--fc-safe-bottom)) +
+      var(--browser-ui-offset, 0px)
+  );
+}

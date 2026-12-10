@@ -23,14 +23,22 @@
     "suggest:bench": "node scripts/benchmark-startup-intents.mjs --limit 10000 --full",
     "start": "NODE_ENV=production node server/index.js",
     "preview": "vite preview",
-    "lint": "eslint src --ext js,jsx"
+    "lint": "eslint src --ext js,jsx",
+    "miniapp:assets": "node scripts/generate-miniapp-assets.mjs",
+    "miniapp:validate": "node scripts/validate-farcaster.mjs",
+    "test:miniapp": "node scripts/test-miniapp.mjs"
   },
   "dependencies": {
+    "@farcaster/miniapp-core": "^0.7.0",
+    "@farcaster/miniapp-node": "^0.2.1",
+    "@farcaster/miniapp-sdk": "^0.4.0",
+    "@farcaster/quick-auth": "^0.1.0",
     "@huggingface/transformers": "^4.2.0",
     "express": "^4.21.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.28.0"
+    "react-router-dom": "^6.28.0",
+    "sharp": "^0.33.5"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
@@ -42,7 +50,6 @@
     "gifenc": "^1.0.3",
     "playwright": "^1.51.0",
     "postcss": "^8.4.49",
-    "sharp": "^0.33.5",
     "tailwindcss": "^3.4.17",
     "vite": "^6.0.5"
   }

@@ -78,7 +78,7 @@ function miniappConfig(origin) {
     primaryCategory: "developer-tools",
     tags: ["kazakhstan", "apis", "catalogue"],
     heroImageUrl: `${origin}/miniapp/hero.png`,
-    tagline: "Describe it. Watch it assemble.",
+    tagline: "Every KZ integration you need",
     ogTitle: "Qazaq Stack",
     ogDescription: "Get the exact Kazakhstan stack to ship your app: Kaspi for payments, 2GIS for maps, eGov for data.",
     ogImageUrl: `${origin}/miniapp/og.png`,

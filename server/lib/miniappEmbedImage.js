@@ -100,7 +100,7 @@ export async function renderOgPng() {
 <svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
   <rect width="1200" height="630" fill="${INK}"/>
   <text x="96" y="390" font-family="DejaVu Sans, sans-serif" font-size="28" fill="${MUTED}">KAZAKHSTAN API DIRECTORY</text>
-  <text x="96" y="470" font-family="DejaVu Sans, sans-serif" font-size="32" fill="${MUTED}">Search it. Stack it. Ship it.</text>
+  <text x="96" y="470" font-family="DejaVu Sans, sans-serif" font-size="32" fill="${MUTED}">Every KZ integration you need</text>
 </svg>`;
   const plate = await sharp(Buffer.from(svg)).resize(1200, 630).png().toBuffer();
   const logo = await logoPng(520);

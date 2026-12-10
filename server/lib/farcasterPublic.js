@@ -72,19 +72,19 @@ function miniappConfig(origin) {
     splashImageUrl: `${origin}/miniapp/splash.png`,
     splashBackgroundColor: SPLASH_BACKGROUND,
     webhookUrl: `${origin}/api/miniapp/webhook`,
-    subtitle: "Kazakhstan API directory",
+    subtitle: "Your Kazakhstan stack, assembled",
     description:
-      "Search Kazakhstan APIs for payments, maps, government data, and telco. The same Qazaq Stack catalogue, inside Farcaster.",
+      "Describe what you're building and watch your Kazakhstan stack assemble itself, from Kaspi payments to 2GIS maps. Then ask about any API, or plug it into your AI tools.",
     primaryCategory: "developer-tools",
     tags: ["kazakhstan", "apis", "catalogue"],
     heroImageUrl: `${origin}/miniapp/hero.png`,
-    tagline: "Search it. Stack it. Ship it.",
+    tagline: "Describe it. Watch it assemble.",
     ogTitle: "Qazaq Stack",
-    ogDescription: "Search Kazakhstan APIs and share a result into a cast.",
+    ogDescription: "Get the exact Kazakhstan stack to ship your app: Kaspi for payments, 2GIS for maps, eGov for data.",
     ogImageUrl: `${origin}/miniapp/og.png`,
     canonicalDomain: new URL(origin).hostname,
     imageUrl: `${origin}/miniapp/embed.png?path=${encodeURIComponent("/")}`,
-    buttonTitle: "Open catalogue",
+    buttonTitle: "Assemble my KZ stack",
     supportsFullScreen: false,
   };
 }
@@ -130,7 +130,7 @@ export function shareDescriptor(pathname, apis = []) {
       path: "/",
       kicker: "Qazaq Stack",
       title: "Every Kazakhstan API",
-      buttonTitle: "Open catalogue",
+      buttonTitle: "Assemble my KZ stack",
     };
   }
 
@@ -144,7 +144,7 @@ export function shareDescriptor(pathname, apis = []) {
 
 export function buildEmbed({ origin = resolveAppOrigin(), page }) {
   const path = safeMiniPath(page?.path || "/");
-  const buttonTitle = clipButtonTitle(page?.buttonTitle || "Open catalogue");
+  const buttonTitle = clipButtonTitle(page?.buttonTitle || "Assemble my KZ stack");
   return {
     version: "1",
     imageUrl: `${origin}/miniapp/embed.png?path=${encodeURIComponent(path)}`,

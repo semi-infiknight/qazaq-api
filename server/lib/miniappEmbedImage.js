@@ -1,4 +1,10 @@
+import path from "path";
 import sharp from "sharp";
+
+const LOGO = path.resolve("public/qazaq-stack-logo.svg");
+const INK = "#0a0a0a";
+const PAPER = "#f2f2f2";
+const MUTED = "#b0b0b0";
 
 function escapeXml(value) {
   return String(value ?? "")
@@ -30,60 +36,38 @@ function lines(text, size) {
   return rows.slice(0, 2);
 }
 
-function sun(cx, cy, r) {
-  return `
-    <circle cx="${cx}" cy="${cy}" r="${r + 18}" fill="#E7F6FA"/>
-    <circle cx="${cx}" cy="${cy}" r="${r}" fill="#F2C14E"/>
-    <circle cx="${cx}" cy="${cy}" r="${Math.round(r * 0.62)}" fill="#E2A21B"/>
-  `;
+async function logoPng(width) {
+  return sharp(LOGO).resize({ width }).png().toBuffer();
+}
+
+async function opaque(pipeline) {
+  const png = await pipeline.png().toBuffer();
+  return sharp(png).flatten({ background: INK }).png().toBuffer();
+}
+
+async function darkPlate(width, height) {
+  return sharp({
+    create: { width, height, channels: 3, background: INK },
+  })
+    .png()
+    .toBuffer();
 }
 
 export function embedSvg({ title, kicker }) {
-  const row = lines(title, 28);
+  const row = lines(title, 32);
   const titleSvg = row
     .map(
       (line, index) =>
-        `<text x="96" y="${430 + index * 78}" font-family="DejaVu Sans, sans-serif" font-size="64" font-weight="700" fill="#1C1C1E">${escapeXml(line)}</text>`,
+        `<text x="72" y="${390 + index * 74}" font-family="DejaVu Sans, sans-serif" font-size="58" font-weight="700" fill="${PAPER}">${escapeXml(line)}</text>`,
     )
     .join("");
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg width="1200" height="800" viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg">
-  <rect width="1200" height="800" fill="#FFFFFF"/>
-  <rect x="0" y="0" width="18" height="800" fill="#0C8EA8"/>
-  ${sun(1040, 150, 72)}
-  <text x="96" y="250" font-family="DejaVu Sans, sans-serif" font-size="28" fill="#0C8EA8" letter-spacing="2">${escapeXml(String(kicker || "Qazaq Stack").toUpperCase())}</text>
+  <rect width="1200" height="800" fill="${INK}"/>
+  <text x="72" y="300" font-family="DejaVu Sans, sans-serif" font-size="24" fill="${MUTED}" letter-spacing="2">${escapeXml(String(kicker || "Qazaq Stack").toUpperCase())}</text>
   ${titleSvg}
-  <text x="96" y="680" font-family="DejaVu Sans, sans-serif" font-size="28" fill="#8E8E93">Qazaq Stack · Kazakhstan APIs</text>
+  <text x="72" y="700" font-family="DejaVu Sans, sans-serif" font-size="26" fill="${MUTED}">Qazaq Stack</text>
 </svg>`;
-}
-
-export function iconSvg(size) {
-  const c = size / 2;
-  const r = Math.round(size * 0.22);
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg">
-  <rect width="${size}" height="${size}" fill="#FFFFFF"/>
-  <rect x="${Math.round(size * 0.12)}" y="${Math.round(size * 0.12)}" width="${Math.round(size * 0.76)}" height="${Math.round(size * 0.76)}" rx="${Math.round(size * 0.18)}" fill="#E7F6FA"/>
-  ${sun(c, c - size * 0.02, r)}
-</svg>`;
-}
-
-export function ogSvg() {
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
-  <rect width="1200" height="630" fill="#FFFFFF"/>
-  <rect width="16" height="630" fill="#0C8EA8"/>
-  ${sun(160, 315, 70)}
-  <text x="280" y="280" font-family="DejaVu Sans, sans-serif" font-size="28" fill="#0C8EA8">KAZAKHSTAN API DIRECTORY</text>
-  <text x="280" y="360" font-family="DejaVu Sans, sans-serif" font-size="72" font-weight="700" fill="#1C1C1E">Qazaq Stack</text>
-  <text x="280" y="430" font-family="DejaVu Sans, sans-serif" font-size="32" fill="#8E8E93">Search it. Stack it. Ship it.</text>
-</svg>`;
-}
-
-async function pngFromSvg(svg, width, height, { flatten = false } = {}) {
-  let pipeline = sharp(Buffer.from(svg)).resize(width, height, { fit: "fill" });
-  if (flatten) pipeline = pipeline.flatten({ background: "#ffffff" });
-  return pipeline.png().toBuffer();
 }
 
 const embedCache = new Map();
@@ -91,20 +75,34 @@ const embedCache = new Map();
 export async function renderEmbedPng({ title, kicker }) {
   const key = `${kicker}::${title}`;
   if (embedCache.has(key)) return embedCache.get(key);
-  const png = await pngFromSvg(embedSvg({ title, kicker }), 1200, 800);
+  const plate = await sharp(Buffer.from(embedSvg({ title, kicker }))).resize(1200, 800).png().toBuffer();
+  const logo = await logoPng(280);
+  const png = await opaque(sharp(plate).composite([{ input: logo, top: 56, left: 72 }]));
   embedCache.set(key, png);
   if (embedCache.size > 64) embedCache.delete(embedCache.keys().next().value);
   return png;
 }
 
 export async function renderIconPng() {
-  return pngFromSvg(iconSvg(1024), 1024, 1024, { flatten: true });
+  const plate = await darkPlate(1024, 1024);
+  const logo = await logoPng(760);
+  return opaque(sharp(plate).composite([{ input: logo, gravity: "centre" }]));
 }
 
 export async function renderSplashPng() {
-  return pngFromSvg(iconSvg(200), 200, 200, { flatten: true });
+  const plate = await darkPlate(200, 200);
+  const logo = await logoPng(168);
+  return opaque(sharp(plate).composite([{ input: logo, gravity: "centre" }]));
 }
 
 export async function renderOgPng() {
-  return pngFromSvg(ogSvg(), 1200, 630);
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1200" height="630" fill="${INK}"/>
+  <text x="96" y="390" font-family="DejaVu Sans, sans-serif" font-size="28" fill="${MUTED}">KAZAKHSTAN API DIRECTORY</text>
+  <text x="96" y="470" font-family="DejaVu Sans, sans-serif" font-size="32" fill="${MUTED}">Search it. Stack it. Ship it.</text>
+</svg>`;
+  const plate = await sharp(Buffer.from(svg)).resize(1200, 630).png().toBuffer();
+  const logo = await logoPng(520);
+  return opaque(sharp(plate).composite([{ input: logo, top: 120, left: 96 }]));
 }

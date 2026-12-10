@@ -1,82 +1,114 @@
-import { useEffect, useState } from "react";
-import MiniApp from "./MiniApp.jsx";
-import { FarcasterContext, mayBeMiniAppHost } from "./farcasterContext.js";
-import "./mini.css";
+import { useEffect } from "react";
+import "./safe-area.css";
 
-function Splash() {
-  return (
-    <div className="fc-mini-splash" role="status" aria-live="polite">
-      <img src="/miniapp/splash.png" alt="" width="72" height="72" />
-      <p>Opening Qazaq Stack</p>
-    </div>
-  );
+function mayBeMiniAppHost() {
+  if (typeof window === "undefined") return false;
+  return Boolean(window.ReactNativeWebView) || window.parent !== window;
+}
+
+function applySafeArea(insets) {
+  const root = document.documentElement;
+  const edge = (value) => `${Math.max(0, Number(value) || 0)}px`;
+  root.style.setProperty("--fc-safe-top", edge(insets?.top));
+  root.style.setProperty("--fc-safe-right", edge(insets?.right));
+  root.style.setProperty("--fc-safe-bottom", edge(insets?.bottom));
+  root.style.setProperty("--fc-safe-left", edge(insets?.left));
+  root.classList.add("fc-mini");
+}
+
+function clearSafeArea() {
+  const root = document.documentElement;
+  root.classList.remove("fc-mini");
+  for (const name of ["--fc-safe-top", "--fc-safe-right", "--fc-safe-bottom", "--fc-safe-left"]) {
+    root.style.removeProperty(name);
+  }
+}
+
+function externalHttpUrl(anchor) {
+  if (!anchor?.href) return null;
+  let url;
+  try {
+    url = new URL(anchor.href, window.location.href);
+  } catch {
+    return null;
+  }
+  if (url.origin === window.location.origin) return null;
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  return url.toString();
 }
 
 export default function FarcasterMode({ children }) {
-  const [state, setState] = useState(() => ({
-    mode: mayBeMiniAppHost() ? "pending" : "web",
-    sdk: null,
-    context: null,
-  }));
-
   useEffect(() => {
-    if (state.mode !== "pending") return undefined;
+    if (!mayBeMiniAppHost()) return undefined;
     let cancel = false;
+    let removeClick = () => {};
+    let restoreOpen = () => {};
 
     (async () => {
       try {
         const { sdk } = await import("@farcaster/miniapp-sdk");
         const inMini = await sdk.isInMiniApp(1500);
-        if (cancel) return;
-        if (!inMini) {
-          document.documentElement.classList.remove("fc-mini-pending");
-          setState({ mode: "web", sdk: null, context: null });
-          return;
+        if (cancel || !inMini) return;
+
+        let insets = null;
+        try {
+          const context = await sdk.context;
+          insets = context?.client?.safeAreaInsets || null;
+        } catch {
+          insets = null;
         }
-        const context = await sdk.context;
-        document.documentElement.classList.add("fc-mini");
-        document.documentElement.classList.remove("fc-mini-pending");
-        if (!cancel) setState({ mode: "mini", sdk, context });
-      } catch {
         if (cancel) return;
-        document.documentElement.classList.remove("fc-mini-pending", "fc-mini");
-        setState({ mode: "web", sdk: null, context: null });
+        applySafeArea(insets);
+
+        const onClick = (event) => {
+          if (event.defaultPrevented || event.button !== 0) return;
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          const anchor = event.target?.closest?.("a[href]");
+          const url = externalHttpUrl(anchor);
+          if (!url) return;
+          event.preventDefault();
+          sdk.actions.openUrl(url).catch(() => {
+            window.open(url, "_blank", "noopener,noreferrer");
+          });
+        };
+        document.addEventListener("click", onClick, true);
+        removeClick = () => document.removeEventListener("click", onClick, true);
+
+        const originalOpen = window.open.bind(window);
+        window.open = (url, ...rest) => {
+          if (typeof url === "string" && /^https?:\/\//i.test(url)) {
+            sdk.actions.openUrl(url).catch(() => originalOpen(url, ...rest));
+            return null;
+          }
+          return originalOpen(url, ...rest);
+        };
+        restoreOpen = () => {
+          window.open = originalOpen;
+        };
+
+        await sdk.actions.ready();
+        if (!cancel) {
+          window.__QAZAQ_MINI_READY__ = { called: true, ok: true, at: Date.now() };
+        }
+      } catch (err) {
+        if (!cancel) {
+          window.__QAZAQ_MINI_READY__ = {
+            called: true,
+            ok: false,
+            error: String(err?.message || err),
+            at: Date.now(),
+          };
+        }
       }
     })();
 
     return () => {
       cancel = true;
+      removeClick();
+      restoreOpen();
+      clearSafeArea();
     };
-  }, [state.mode]);
+  }, []);
 
-  useEffect(() => {
-    if (state.mode !== "mini") return undefined;
-    const linkId = "fc-mini-font";
-    if (!document.getElementById(linkId)) {
-      const link = document.createElement("link");
-      link.id = linkId;
-      link.rel = "stylesheet";
-      link.href = "https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap";
-      document.head.appendChild(link);
-    }
-    const preconnectId = "fc-auth-preconnect";
-    if (!document.getElementById(preconnectId)) {
-      const link = document.createElement("link");
-      link.id = preconnectId;
-      link.rel = "preconnect";
-      link.href = "https://auth.farcaster.xyz";
-      document.head.appendChild(link);
-    }
-    return undefined;
-  }, [state.mode]);
-
-  if (state.mode === "pending") return <Splash />;
-  if (state.mode === "mini") {
-    return (
-      <FarcasterContext.Provider value={state}>
-        <MiniApp />
-      </FarcasterContext.Provider>
-    );
-  }
   return children;
 }

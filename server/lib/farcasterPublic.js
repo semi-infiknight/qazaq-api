@@ -4,7 +4,7 @@ export const DEFAULT_APP_ORIGIN = "https://kz.up.railway.app";
 export const ACCOUNT_ASSOCIATION_PLACEHOLDER = "PLACEHOLDER_OWNER_MUST_SIGN";
 
 const APP_NAME = "Qazaq Stack";
-const SPLASH_BACKGROUND = "#FFFFFF";
+const SPLASH_BACKGROUND = "#0A0A0A";
 
 export function resolveAppOrigin() {
   const fromEnv = (process.env.PUBLIC_APP_ORIGIN || "").trim().replace(/\/$/, "");
@@ -74,7 +74,7 @@ function miniappConfig(origin) {
     webhookUrl: `${origin}/api/miniapp/webhook`,
     subtitle: "Kazakhstan API directory",
     description:
-      "Search Kazakhstan APIs for payments, maps, government data, and telco. Open a result and share it back into a cast.",
+      "Search Kazakhstan APIs for payments, maps, government data, and telco. The same Qazaq Stack catalogue, inside Farcaster.",
     primaryCategory: "developer-tools",
     tags: ["kazakhstan", "apis", "catalogue"],
     heroImageUrl: `${origin}/miniapp/hero.png`,

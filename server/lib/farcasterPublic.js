@@ -77,13 +77,13 @@ function miniappConfig(origin) {
       "Describe what you're building and watch your Kazakhstan stack assemble itself, from Kaspi payments to 2GIS maps. Then ask about any API, or plug it into your AI tools.",
     primaryCategory: "developer-tools",
     tags: ["kazakhstan", "apis", "catalogue"],
-    heroImageUrl: `${origin}/miniapp/hero.png`,
+    heroImageUrl: `${origin}/miniapp/hero.png?v=2`,
     tagline: "Every KZ integration you need",
     ogTitle: "Qazaq Stack",
     ogDescription: "Get the exact Kazakhstan stack to ship your app: Kaspi for payments, 2GIS for maps, eGov for data.",
-    ogImageUrl: `${origin}/miniapp/og.png`,
+    ogImageUrl: `${origin}/miniapp/og.png?v=2`,
     canonicalDomain: new URL(origin).hostname,
-    imageUrl: `${origin}/miniapp/embed.png?path=${encodeURIComponent("/")}`,
+    imageUrl: `${origin}/miniapp/embed.png?path=${encodeURIComponent("/")}&v=2`,
     buttonTitle: "Assemble my KZ stack",
     supportsFullScreen: false,
   };
@@ -147,7 +147,7 @@ export function buildEmbed({ origin = resolveAppOrigin(), page }) {
   const buttonTitle = clipButtonTitle(page?.buttonTitle || "Assemble my KZ stack");
   return {
     version: "1",
-    imageUrl: `${origin}/miniapp/embed.png?path=${encodeURIComponent(path)}`,
+    imageUrl: `${origin}/miniapp/embed.png?path=${encodeURIComponent(path)}&v=2`,
     button: {
       title: buttonTitle,
       action: {

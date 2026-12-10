@@ -145,6 +145,13 @@ function copyExistingToDist() {
 }
 
 async function main() {
+  // The committed public/og.gif + og.png are the hand-picked hero-animation screenshot.
+  // Only re-capture when explicitly asked, so builds never overwrite them.
+  if (process.env.OG_CAPTURE !== "1") {
+    console.log("[generate-og] Keeping committed public/og.* (set OG_CAPTURE=1 to re-capture)");
+    copyExistingToDist();
+    return;
+  }
   if (process.env.SKIP_OG_CAPTURE === "1") {
     console.log("[generate-og] SKIP_OG_CAPTURE=1 — copying existing public/og.* to dist");
     copyExistingToDist();

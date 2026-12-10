@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import sharp from "sharp";
-import { renderIconPng, renderOgPng, renderSplashPng } from "../server/lib/miniappEmbedImage.js";
+import { renderIconPng, renderSplashPng } from "../server/lib/miniappEmbedImage.js";
 
 const dir = path.resolve("public/miniapp");
 fs.mkdirSync(dir, { recursive: true });
@@ -20,8 +20,7 @@ async function write(name, png, { width, height, noAlpha = false }) {
 
 const icon = await renderIconPng();
 const splash = await renderSplashPng();
-const og = await renderOgPng();
 await write("icon.png", icon, { width: 1024, height: 1024, noAlpha: true });
 await write("splash.png", splash, { width: 200, height: 200, noAlpha: true });
-await write("og.png", og, { width: 1200, height: 630 });
-await write("hero.png", og, { width: 1200, height: 630 });
+// public/miniapp/og.png and hero.png are the committed hero-animation screenshot; do not overwrite.
+console.log("skipping og.png/hero.png (committed hero-animation screenshot)");

@@ -35,6 +35,7 @@ import {
   htmlForRequest,
   miniAuthDomain,
   resolveAppOrigin,
+  safeMiniPath,
   shareDescriptor,
 } from "./lib/farcasterPublic.js";
 import { renderEmbedPng } from "./lib/miniappEmbedImage.js";
@@ -310,9 +311,22 @@ app.get("/api/miniapp/embed", (req, res) => {
   res.json(buildEmbed({ origin: resolveAppOrigin(), page }));
 });
 
+const HERO_SCREENSHOT_EMBED = path.join(__dirname, "..", "public", "miniapp", "embed.png");
+
+function usesHeroScreenshot(pathname) {
+  const p = safeMiniPath(pathname);
+  return !/^\/(apis|browse)\/[^/]+/.test(p);
+}
+
 app.get("/miniapp/embed.png", async (req, res) => {
+  const requestedPath = String(req.query.path || "/");
+  if (usesHeroScreenshot(requestedPath) && fs.existsSync(HERO_SCREENSHOT_EMBED)) {
+    res.setHeader("Content-Type", "image/png");
+    res.setHeader("Cache-Control", "public, max-age=300");
+    return res.sendFile(HERO_SCREENSHOT_EMBED);
+  }
   try {
-    const page = shareDescriptor(String(req.query.path || "/"), KZ_APIS);
+    const page = shareDescriptor(requestedPath, KZ_APIS);
     const png = await renderEmbedPng({ title: page.title, kicker: page.kicker });
     res.setHeader("Content-Type", "image/png");
     res.setHeader("Cache-Control", "public, max-age=300");

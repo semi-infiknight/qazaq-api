@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import "./safe-area.css";
 
+const ADD_PROMPT_KEY = "qazaq-fc-add-prompted";
+
 function mayBeMiniAppHost() {
   if (typeof window === "undefined") return false;
   return Boolean(window.ReactNativeWebView) || window.parent !== window;
@@ -37,42 +39,115 @@ function externalHttpUrl(anchor) {
   return url.toString();
 }
 
+function hasCapability(capabilities, name) {
+  return Array.isArray(capabilities) && capabilities.includes(name);
+}
+
 export default function FarcasterMode({ children }) {
   useEffect(() => {
     if (!mayBeMiniAppHost()) return undefined;
     let cancel = false;
     let removeClick = () => {};
+    let removeKey = () => {};
+    let removeSubmit = () => {};
     let restoreOpen = () => {};
+    let navEnabled = false;
 
     (async () => {
+      let sdk;
       try {
-        const { sdk } = await import("@farcaster/miniapp-sdk");
+        ({ sdk } = await import("@farcaster/miniapp-sdk"));
         const inMini = await sdk.isInMiniApp(1500);
         if (cancel || !inMini) return;
 
-        let insets = null;
+        let context = null;
         try {
-          const context = await sdk.context;
-          insets = context?.client?.safeAreaInsets || null;
+          context = await sdk.context;
         } catch {
-          insets = null;
+          context = null;
         }
         if (cancel) return;
-        applySafeArea(insets);
+        applySafeArea(context?.client?.safeAreaInsets);
+
+        let capabilities = [];
+        try {
+          const listed = await sdk.getCapabilities();
+          if (Array.isArray(listed)) capabilities = listed;
+        } catch {
+          capabilities = [];
+        }
+        if (cancel) return;
+
+        const hapticsAllowed = context?.features?.haptics !== false;
+        const canSelect = hapticsAllowed && hasCapability(capabilities, "haptics.selectionChanged");
+        const canImpact = hapticsAllowed && hasCapability(capabilities, "haptics.impactOccurred");
+        const canAdd = hasCapability(capabilities, "actions.addMiniApp") && context?.client?.added !== true;
+        let addStarted = false;
+
+        const selection = () => {
+          if (!canSelect) return;
+          sdk.haptics.selectionChanged().catch(() => {});
+        };
+        const impact = () => {
+          if (!canImpact) return;
+          sdk.haptics.impactOccurred("light").catch(() => {});
+        };
+        const promptAdd = () => {
+          if (!canAdd || addStarted) return;
+          try {
+            if (localStorage.getItem(ADD_PROMPT_KEY) === "1") return;
+          } catch {
+            return;
+          }
+          addStarted = true;
+          sdk.actions
+            .addMiniApp()
+            .catch(() => {})
+            .finally(() => {
+              try {
+                localStorage.setItem(ADD_PROMPT_KEY, "1");
+              } catch {
+                // Private mode can reject storage. The in-memory guard still holds for this load.
+              }
+            });
+        };
 
         const onClick = (event) => {
-          if (event.defaultPrevented || event.button !== 0) return;
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           const anchor = event.target?.closest?.("a[href]");
           const url = externalHttpUrl(anchor);
-          if (!url) return;
-          event.preventDefault();
-          sdk.actions.openUrl(url).catch(() => {
-            window.open(url, "_blank", "noopener,noreferrer");
-          });
+          if (url && !event.defaultPrevented) {
+            event.preventDefault();
+            sdk.actions.openUrl(url).catch(() => {
+              window.open(url, "_blank", "noopener,noreferrer");
+            });
+            return;
+          }
+          if (event.target?.closest?.("a.api-card, a.catalogue-search-row, .service-browse-card")) {
+            selection();
+            promptAdd();
+          }
         };
+        const onKeyDown = (event) => {
+          if (event.key !== "Enter" || event.shiftKey) return;
+          const field = event.target?.closest?.("textarea.ai-input-field");
+          if (!field || !field.value.trim() || !field.closest("form.ai-input")) return;
+          impact();
+          promptAdd();
+        };
+        const onSubmit = (event) => {
+          const form = event.target;
+          if (!(form instanceof HTMLFormElement) || !form.classList.contains("ai-input")) return;
+          impact();
+          promptAdd();
+        };
+
         document.addEventListener("click", onClick, true);
+        document.addEventListener("keydown", onKeyDown, true);
+        document.addEventListener("submit", onSubmit, true);
         removeClick = () => document.removeEventListener("click", onClick, true);
+        removeKey = () => document.removeEventListener("keydown", onKeyDown, true);
+        removeSubmit = () => document.removeEventListener("submit", onSubmit, true);
 
         const originalOpen = window.open.bind(window);
         window.open = (url, ...rest) => {
@@ -85,6 +160,19 @@ export default function FarcasterMode({ children }) {
         restoreOpen = () => {
           window.open = originalOpen;
         };
+
+        if (hasCapability(capabilities, "back")) {
+          try {
+            await sdk.back.enableWebNavigation();
+            navEnabled = true;
+          } catch {
+            navEnabled = false;
+          }
+        }
+        if (cancel) {
+          if (navEnabled) sdk.back.disableWebNavigation().catch(() => {});
+          return;
+        }
 
         await sdk.actions.ready();
         if (!cancel) {
@@ -105,8 +193,15 @@ export default function FarcasterMode({ children }) {
     return () => {
       cancel = true;
       removeClick();
+      removeKey();
+      removeSubmit();
       restoreOpen();
       clearSafeArea();
+      if (navEnabled) {
+        import("@farcaster/miniapp-sdk")
+          .then(({ sdk }) => sdk.back.disableWebNavigation())
+          .catch(() => {});
+      }
     };
   }, []);
 

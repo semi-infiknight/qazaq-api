@@ -71,7 +71,17 @@ await host.setContent(`<!doctype html>
       if (data.type === "APPLY") calls.push({ method: name, args });
       let value = null;
       if (data.type === "GET" && (data.path || []).join(".") === "context") value = context;
-      if (name === "openUrl") value = null;
+      if (name === "getCapabilities") {
+        value = [
+          "actions.ready",
+          "actions.openUrl",
+          "actions.addMiniApp",
+          "haptics.selectionChanged",
+          "haptics.impactOccurred",
+          "back",
+        ];
+      }
+      if (name === "addFrame" || name === "addMiniApp") value = { result: {} };
       iframe.contentWindow.postMessage({ id: data.id, type: "RAW", value }, "*");
     });
     iframe.src = "${webOrigin}/";
@@ -135,7 +145,22 @@ await sharp({
   .png()
   .toFile(path.join(outDir, "phone-side-by-side.png"));
 
+await frame.locator("body").evaluate(() => localStorage.removeItem("qazaq-fc-add-prompted"));
+await frame.locator("a.api-card").first().click();
+await host.waitForFunction(
+  () =>
+    window.__hostCalls.some((call) => call.method === "selectionChanged") &&
+    window.__hostCalls.some((call) => call.method === "addFrame"),
+  null,
+  { timeout: 8000 },
+);
 await frame.locator("body").evaluate(() => {
+  const category = document.createElement("button");
+  category.className = "service-browse-card";
+  category.type = "button";
+  category.style.cssText = "position:fixed;left:-999px;top:0";
+  document.body.appendChild(category);
+  category.click();
   const link = document.createElement("a");
   link.href = "https://example.com/qazaq-docs";
   link.target = "_blank";
@@ -147,9 +172,17 @@ await frame.locator("body").evaluate(() => {
 await host.waitForFunction(() => window.__hostCalls.some((call) => call.method === "openUrl"), null, { timeout: 5000 });
 const calls = await host.evaluate(() => window.__hostCalls.map((call) => call.method));
 const opened = await host.evaluate(() => window.__hostCalls.find((call) => call.method === "openUrl")?.args?.[0]);
+const prompted = await frame.locator("body").evaluate(() => localStorage.getItem("qazaq-fc-add-prompted"));
 note(`host calls ${JSON.stringify(calls)}`);
 note(`openUrl ${opened}`);
+note(`add prompted ${prompted}`);
 if (!calls.includes("ready")) throw new Error("host did not observe ready");
+if (!calls.includes("getCapabilities")) throw new Error("host did not observe getCapabilities");
+if (!calls.includes("selectionChanged")) throw new Error("card open did not haptic");
+if (calls.filter((method) => method === "addFrame").length !== 1) {
+  throw new Error(`expected one addMiniApp prompt, saw ${calls.filter((method) => method === "addFrame").length}`);
+}
+if (prompted !== "1") throw new Error("add prompt was not remembered");
 if (opened !== "https://example.com/qazaq-docs") throw new Error(`openUrl target ${opened}`);
 
 await browser.close();

@@ -12,6 +12,9 @@ In:
 - `sdk.actions.ready()` after that check, so the host can dismiss its splash. The website underneath is already the real site.
 - Safe-area insets from `sdk.context.client.safeAreaInsets`, applied as CSS variables on top of the site's existing `env(safe-area-inset-*)` rules. Zero insets resolve to the same values the site already uses.
 - Existing external links (`<a href="https://…">` and `window.open` of an http(s) URL) call `sdk.actions.openUrl` inside a Farcaster host. The controls are unchanged.
+- Light haptics on controls that already exist: `impactOccurred("light")` when the search field is submitted, `selectionChanged` when a catalogue card or category control is activated. Both require the matching host capability, and both stay off when `context.features.haptics` is false.
+- `sdk.back.enableWebNavigation()` when the host lists the `back` capability, so the client's back button follows router history. The site does not draw a back button.
+- `sdk.actions.addMiniApp()` once per browser, after the first search, category tap, or card open, when the host lists `actions.addMiniApp` and the user has not already added the app. The sheet is the client's. A `localStorage` flag (`qazaq-fc-add-prompted`) stops a second prompt. Nothing is added to the page.
 - `/.well-known/farcaster.json` with `accountAssociation` left as `PLACEHOLDER_OWNER_MUST_SIGN` until the owner signs it. Optional env vars can replace the placeholders at runtime without a commit.
 - `fc:miniapp` and legacy `fc:frame` meta tags on shareable HTML, plus a per-page 3:2 PNG from `GET /miniapp/embed.png`. Those images use the site's dark ground and the existing Qazaq Stack wordmark.
 - Icon (1024×1024 PNG, no alpha) and splash (200×200) are the same wordmark on `#0A0A0A`. Splash background in the manifest is `#0A0A0A`.
@@ -19,7 +22,7 @@ In:
 Out:
 
 - A separate mini-app screen, light theme, greeting, chips, or new buttons.
-- `composeCast`, `addMiniApp`, `viewProfile`, and haptics. The site has no share control and no profile control, so those calls would need new UI.
+- New share, copy, or profile buttons. Copy controls on the site copy code, cURL, or a connector URL to the clipboard. They are not cast or profile actions, so they stay on `navigator.clipboard`. There is no profile control to send to `viewProfile`, and no share control to send to `composeCast`.
 - Restyling the catalogue.
 - Changing existing `/api/*` response shapes or route paths.
 - Deploying, merging, or printing secrets.
@@ -33,12 +36,15 @@ Used, with no new visible UI:
 - `sdk.actions.ready()` to dismiss the host splash.
 - `sdk.context.client.safeAreaInsets` for padding only.
 - `sdk.actions.openUrl` for external links the site already has.
+- `sdk.haptics.selectionChanged` and `sdk.haptics.impactOccurred("light")` on existing search, category, and card controls, after a capability check.
+- `sdk.back.enableWebNavigation()` when the host advertises `back`.
+- `sdk.actions.addMiniApp()` once per browser after the first of those interactions, when the host advertises `actions.addMiniApp`. The prompt is the client's sheet.
 
 Skipped, and why:
 
-- `composeCast`, `addMiniApp`, `viewProfile`, haptics: no existing control to hang them on. Adding a button would be a new design.
+- `composeCast` and `viewProfile`: nothing on the page shares a cast or opens a Farcaster profile. Copy buttons copy text. Routing them through the cast composer would replace the copy.
+- Quick Auth in the page. A silent token still asks the host to sign in the first time, and no existing surface uses the FID. `GET /api/mini/me` stays unused.
 - Wallet, `swapToken`, `sendToken`, `viewToken`: no on-chain flow.
-- Quick Auth in the page. The server route `GET /api/mini/me` remains, unused by the UI.
 - A Neynar profile lookup in the page. `NEYNAR_API_KEY` is still read only by the server, for webhook verification and an optional profile field on that unused route.
 
 ### Backend kept, unused by the UI
@@ -56,7 +62,7 @@ These do not render anything and do not run unless a Farcaster client or a calle
 ## Approach
 
 1. Top-level window: do not import `@farcaster/miniapp-sdk`. Render the existing layout and routes.
-2. Iframe or WebView: render that same tree immediately. In the background, dynamic-import the SDK and call `isInMiniApp()`. If it is false, stop. If it is true, set safe-area variables, route external links through `openUrl`, and call `ready()`.
+2. Iframe or WebView: render that same tree immediately. In the background, dynamic-import the SDK and call `isInMiniApp()`. If it is false, stop. If it is true, set safe-area variables, route external links through `openUrl`, enable web back navigation when the host supports it, arm haptics and the one-time add prompt on existing controls, and call `ready()`.
 3. Manifest and embed URLs use `https://kz.up.railway.app` (override with `PUBLIC_APP_ORIGIN` or `RAILWAY_PUBLIC_DOMAIN`). Localhost is never written into the manifest.
 4. `accountAssociation` stays the three placeholder strings unless `FARCASTER_ACCOUNT_ASSOCIATION_HEADER`, `FARCASTER_ACCOUNT_ASSOCIATION_PAYLOAD`, and `FARCASTER_ACCOUNT_ASSOCIATION_SIGNATURE` are all set.
 
@@ -112,7 +118,8 @@ Mini app, same phone width, host insets at zero:
 - The iframe shows the same catalogue.
 - `ready()` ran.
 - No greeting, verify button, or light shell.
-- Pixel diff against the plain phone screenshot stays within animation noise.
+- Pixel diff against the plain phone screenshot is 0 when insets are 0. That diff is taken before any haptic or add prompt.
+- A catalogue card click then calls `selectionChanged` and, the first time only, `addMiniApp` (`addFrame` on the host). A second interaction does not prompt again.
 - An external link click calls `openUrl` and does not add a control.
 
 Manifest and embed:

@@ -29,6 +29,19 @@ import {
   categorySlug,
   resolveCompany,
 } from "./lib/services.js";
+import {
+  buildEmbed,
+  buildManifest,
+  htmlForRequest,
+  miniAuthDomain,
+  resolveAppOrigin,
+  shareDescriptor,
+} from "./lib/farcasterPublic.js";
+import { renderEmbedPng } from "./lib/miniappEmbedImage.js";
+import { lookupFid, neynarConfigured } from "./lib/neynar.js";
+import { verifyQuickAuthToken } from "./lib/quickAuthVerify.js";
+import { receiveWebhook } from "./lib/miniappWebhook.js";
+import { notificationStatus } from "./lib/miniappNotifications.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -255,13 +268,15 @@ app.get("/api/mcp", (req, res) => {
   res.json(mcpManifest(req));
 });
 
-function sendSpa(res) {
+function sendSpa(req, res) {
   const distHtml = path.join(__dirname, "..", "dist", "index.html");
+  const raw = fs.readFileSync(distHtml, "utf8");
+  const html = htmlForRequest(raw, req, KZ_APIS);
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
   res.setHeader("Pragma", "no-cache");
   res.setHeader("Expires", "0");
-  return res.sendFile(distHtml);
+  return res.send(html);
 }
 
 // GET /mcp is always the setup page. JSON lives at GET /api/mcp.
@@ -269,7 +284,7 @@ app.get("/mcp", (req, res) => {
   if (req.query.json === "1" || req.query.format === "json") {
     return res.json(mcpManifest(req));
   }
-  if (isProd) return sendSpa(res);
+  if (isProd) return sendSpa(req, res);
   res.redirect(302, "http://localhost:5173/mcp");
 });
 
@@ -282,6 +297,54 @@ app.post("/mcp", (_req, res) => {
 
 app.get("/health", (_req, res) => {
   res.json({ ok: true, apis: KZ_APIS.length, updated: CATALOGUE_META.updated });
+});
+
+app.get("/.well-known/farcaster.json", (_req, res) => {
+  res.setHeader("Cache-Control", "no-cache");
+  res.json(buildManifest(resolveAppOrigin()));
+});
+
+app.get("/api/miniapp/embed", (req, res) => {
+  const page = shareDescriptor(String(req.query.path || "/"), KZ_APIS);
+  res.setHeader("Cache-Control", "no-cache");
+  res.json(buildEmbed({ origin: resolveAppOrigin(), page }));
+});
+
+app.get("/miniapp/embed.png", async (req, res) => {
+  try {
+    const page = shareDescriptor(String(req.query.path || "/"), KZ_APIS);
+    const png = await renderEmbedPng({ title: page.title, kicker: page.kicker });
+    res.setHeader("Content-Type", "image/png");
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.send(png);
+  } catch (err) {
+    console.error("[miniapp-embed]", err?.message || "render failed");
+    res.status(500).type("text/plain").send("embed image failed");
+  }
+});
+
+app.get("/api/mini/me", async (req, res) => {
+  const auth = await verifyQuickAuthToken(req.get("authorization") || "", miniAuthDomain(req));
+  if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+
+  const profile = neynarConfigured() ? await lookupFid(auth.fid) : null;
+  res.json({
+    fid: auth.fid,
+    verified: true,
+    username: profile?.username,
+    displayName: profile?.displayName,
+    pfpUrl: profile?.pfpUrl,
+    profileSource: profile?.profileSource || "quickauth",
+  });
+});
+
+app.post("/api/miniapp/webhook", async (req, res) => {
+  const result = await receiveWebhook(req.body);
+  res.status(result.status).json(result.body);
+});
+
+app.get("/api/miniapp/notifications", (_req, res) => {
+  res.json(notificationStatus());
 });
 
 function resolveOgGifPath() {
@@ -311,6 +374,7 @@ if (isProd) {
   const dist = path.join(__dirname, "..", "dist");
   app.use(
     express.static(dist, {
+      index: false,
       setHeaders(res, filePath) {
         if (filePath.endsWith("index.html")) {
           res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
@@ -326,10 +390,7 @@ if (isProd) {
       res.status(404).type("text/plain").send("Not found");
       return;
     }
-    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
-    res.setHeader("Pragma", "no-cache");
-    res.setHeader("Expires", "0");
-    res.sendFile(path.join(dist, "index.html"));
+    return sendSpa(req, res);
   });
 }
 

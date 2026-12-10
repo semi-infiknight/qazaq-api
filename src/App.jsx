@@ -7,8 +7,17 @@ import ServiceRedirectPage from "./pages/ServiceRedirectPage.jsx";
 import EgovKeyPage from "./pages/EgovKeyPage.jsx";
 import KeysPage from "./pages/KeysPage.jsx";
 import Layout from "./components/Layout.jsx";
+import FarcasterMode from "./mini/FarcasterMode.jsx";
 
 export default function App() {
+  return (
+    <FarcasterMode>
+      <WebApp />
+    </FarcasterMode>
+  );
+}
+
+function WebApp() {
   return (
     <Layout>
       <Routes>

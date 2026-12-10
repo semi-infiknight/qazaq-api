@@ -28,6 +28,8 @@
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://kz.up.railway.app/og" />
+    <meta name="fc:miniapp" content='__FC_MINIAPP_EMBED__' />
+    <meta name="fc:frame" content='__FC_MINIAPP_EMBED__' />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -54,7 +56,25 @@
       #fluid-background.is-live {
         animation: khazak-hue-drift 5s linear infinite;
       }
+      html.fc-mini-pending,
+      html.fc-mini-pending body {
+        background: #ffffff;
+      }
+      html.fc-mini-pending #fluid-background {
+        display: none;
+      }
+      html.fc-mini-pending #boot-status {
+        color: #1c1c1e;
+      }
     </style>
+    <script>
+      (function () {
+        var host = window;
+        if (host.ReactNativeWebView || host.parent !== host) {
+          document.documentElement.classList.add("fc-mini-pending");
+        }
+      })();
+    </script>
   </head>
   <body>
     <div
